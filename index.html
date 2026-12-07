@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pip Counts the Stars — Flipbook Sample</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family: "Baloo 2", "Comic Sans MS", "Chalkboard SE", "Segoe UI Rounded", system-ui, sans-serif;
+    background: linear-gradient(180deg, #1d2b64 0%, #2c3e7d 55%, #4a5ba9 100%);
+    display:flex; justify-content:center;
+    touch-action: manipulation;
+    overflow:hidden;
+  }
+  .app {
+    width:100%; max-width:430px; height:100dvh;
+    display:flex; flex-direction:column;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap:10px;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    display:flex; align-items:center; justify-content:space-between;
+    background:rgba(255,251,235,.96); border-radius:18px;
+    padding:10px 14px; box-shadow:0 4px 14px rgba(0,0,0,.25);
+  }
+  .topbar .title { font-size:17px; font-weight:800; color:#2b3a67; letter-spacing:.2px; }
+  .topbar .title small { display:block; font-size:11px; font-weight:700; color:#8a93b2; }
+  .auto-wrap { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:#2b3a67; }
+  .switch { position:relative; width:52px; height:30px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .track {
+    position:absolute; inset:0; border-radius:999px; cursor:pointer;
+    background:#c9d2e8; transition:background .25s;
+  }
+  .track::after {
+    content:""; position:absolute; top:3px; left:3px; width:24px; height:24px;
+    border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s;
+  }
+  .switch input:checked + .track { background:#ffb703; }
+  .switch input:checked + .track::after { left:25px; }
+
+  /* ---------- Book ---------- */
+  .book {
+    position:relative; flex:1; min-height:0;
+    perspective:1600px; border-radius:24px;
+    touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  .page, .face {
+    position:absolute; inset:0; border-radius:24px; overflow:hidden;
+    background:#fffbea; box-shadow:0 10px 30px rgba(0,0,0,.35);
+    display:flex; flex-direction:column;
+  }
+  .page img, .face img {
+    width:100%; height:62%; object-fit:cover; flex:none; pointer-events:none;
+    background:#dbe7ff;
+  }
+  .page .text, .face .text {
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:16px 22px; text-align:center;
+    font-size:27px; line-height:1.45; font-weight:700; color:#33324a;
+  }
+  /* Cover layout */
+  .page.cover img, .face.cover img { height:100%; position:absolute; inset:0; }
+  .cover .shade {
+    position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(20,24,60,.42) 0%, rgba(20,24,60,0) 38%, rgba(20,24,60,0) 62%, rgba(20,24,60,.45) 100%);
+  }
+  .cover .cover-title {
+    position:absolute; top:9%; left:0; right:0; text-align:center; padding:0 20px;
+    color:#fff; font-size:41px; font-weight:900; line-height:1.15;
+    text-shadow:0 3px 0 rgba(43,58,103,.55), 0 6px 18px rgba(0,0,0,.4);
+  }
+  .cover .cover-sub {
+    position:absolute; bottom:8%; left:0; right:0; text-align:center;
+    color:#ffe9a8; font-size:19px; font-weight:800;
+    text-shadow:0 2px 8px rgba(0,0,0,.55);
+  }
+  .flip {
+    position:absolute; inset:0; z-index:5;
+    transform-style:preserve-3d; pointer-events:none;
+  }
+  .flip .face { backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .flip .face.back { transform:rotateY(180deg); }
+  .flip.next { transform-origin:left center; animation:flipNext .62s ease-in-out forwards; }
+  .flip.prev { transform-origin:right center; animation:flipPrev .62s ease-in-out forwards; }
+  @keyframes flipNext { from { transform:rotateY(0deg); } to { transform:rotateY(-180deg); } }
+  @keyframes flipPrev { from { transform:rotateY(180deg); } to { transform:rotateY(0deg); } }
+
+  /* ---------- Bottom bar ---------- */
+  .bottombar {
+    background:rgba(255,251,235,.96); border-radius:18px;
+    padding:10px 12px; box-shadow:0 4px 14px rgba(0,0,0,.25);
+    display:flex; flex-direction:column; gap:9px;
+  }
+  .controls { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .btn {
+    border:none; cursor:pointer; font-family:inherit; font-weight:800;
+    border-radius:14px; transition:transform .08s, background .2s;
+  }
+  .btn:active { transform:scale(.94); }
+  .nav-btn {
+    width:52px; height:52px; font-size:24px; flex:none;
+    background:#2b3a67; color:#fff;
+  }
+  .nav-btn:disabled { background:#b9c1d9; cursor:default; }
+  .read-btn {
+    flex:1; height:52px; font-size:19px;
+    background:#ffb703; color:#3a2c00;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .read-btn.playing { background:#ef476f; color:#fff; }
+  .meta { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .indicator { font-size:14px; font-weight:800; color:#2b3a67; min-width:52px; text-align:center; }
+  .dots { display:flex; gap:5px; }
+  .dots i { width:8px; height:8px; border-radius:50%; background:#c9d2e8; display:block; }
+  .dots i.on { background:#ffb703; }
+  .speed { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:800; color:#2b3a67; }
+  .speed button {
+    border:2px solid #c9d2e8; background:#fff; color:#2b3a67;
+    font-family:inherit; font-weight:800; font-size:12px;
+    padding:5px 9px; border-radius:999px; cursor:pointer;
+  }
+  .speed button.on { background:#2b3a67; color:#fff; border-color:#2b3a67; }
+  .hint { text-align:center; font-size:11px; color:rgba(255,255,255,.75); font-weight:700; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="title">Pip Counts the Stars<small>Flipbook + Audio Sample</small></div>
+    <label class="auto-wrap">Auto
+      <span class="switch">
+        <input type="checkbox" id="autoToggle">
+        <span class="track"></span>
+      </span>
+    </label>
+  </div>
+
+  <!-- Book -->
+  <div class="book" id="book">
+    <div class="page" id="basePage"></div>
+    <div class="flip" id="flipLayer" hidden>
+      <div class="face front" id="flipFront"></div>
+      <div class="face back" id="flipBack"></div>
+    </div>
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="bottombar">
+    <div class="controls">
+      <button class="btn nav-btn" id="prevBtn" aria-label="Previous page">◀</button>
+      <button class="btn read-btn" id="readBtn">▶&nbsp; Read to Me</button>
+      <button class="btn nav-btn" id="nextBtn" aria-label="Next page">▶</button>
+    </div>
+    <div class="meta">
+      <div class="speed">Speed
+        <button data-rate="0.75">Slow</button>
+        <button data-rate="1" class="on">Normal</button>
+        <button data-rate="1.2">Fast</button>
+      </div>
+      <div class="dots" id="dots"></div>
+      <div class="indicator" id="indicator">1 / 7</div>
+    </div>
+  </div>
+  <div class="hint">Swipe or tap the sides of the book to turn pages</div>
+</div>
+
+<script>
+"use strict";
+/* ================= Story data (original) ================= */
+const PAGES = [
+  { img:"img/cover.png", cover:true,
+    title:"Pip Counts the Stars",
+    sub:"A Bedtime Counting Story",
+    read:"Pip Counts the Stars. A bedtime counting story." },
+  { img:"img/page1.png",
+    text:"The sun went down, and Pip the little fox came out. “Time to count the stars!”",
+    read:"The sun went down, and Pip the little fox came out. Time to count the stars!" },
+  { img:"img/page2.png",
+    text:"One! One big star twinkles in the sky. “Hello, star!” says Pip.",
+    read:"One! One big star twinkles in the sky. Hello, star! says Pip." },
+  { img:"img/page3.png",
+    text:"Two! Two stars twinkle, and the Moon smiles. “Hello, Moon!” says Pip.",
+    read:"Two! Two stars twinkle, and the Moon smiles. Hello, Moon! says Pip." },
+  { img:"img/page4.png",
+    text:"Three! Three stars twinkle over the tree. Owl blinks. “Hoo, hoo!”",
+    read:"Three! Three stars twinkle over the tree. Owl blinks. Hoo, hoo!" },
+  { img:"img/page5.png",
+    text:"Four! Four stars twinkle, and the fireflies dance. Pip dances too!",
+    read:"Four! Four stars twinkle, and the fireflies dance. Pip dances too!" },
+  { img:"img/page6.png",
+    text:"Five! Five stars twinkle. Pip yawns. “Good night, stars. Good night, Moon.”",
+    read:"Five! Five stars twinkle. Pip yawns. Good night, stars. Good night, Moon." }
+];
+
+/* ================= State ================= */
+let current = 0;
+let flipping = false;
+let auto = false;
+let reading = false;
+let rate = 1.0;
+let session = 0;           // invalidates stale utterance callbacks
+let voiceCache = null;
+
+/* ================= DOM ================= */
+const bookEl   = document.getElementById("book");
+const basePage = document.getElementById("basePage");
+const flipLayer= document.getElementById("flipLayer");
+const flipFront= document.getElementById("flipFront");
+const flipBack = document.getElementById("flipBack");
+const prevBtn  = document.getElementById("prevBtn");
+const nextBtn  = document.getElementById("nextBtn");
+const readBtn  = document.getElementById("readBtn");
+const indicator= document.getElementById("indicator");
+const dotsEl   = document.getElementById("dots");
+const autoToggle = document.getElementById("autoToggle");
+
+/* Preload images */
+PAGES.forEach(p => { const im = new Image(); im.src = p.img; });
+
+/* Dots */
+PAGES.forEach(() => { const d = document.createElement("i"); dotsEl.appendChild(d); });
+
+function pageHTML(i) {
+  const p = PAGES[i];
+  if (p.cover) {
+    return '<img src="' + p.img + '" alt="">' +
+           '<div class="shade"></div>' +
+           '<div class="cover-title">' + p.title + '</div>' +
+           '<div class="cover-sub">' + p.sub + '</div>';
+  }
+  return '<img src="' + p.img + '" alt="">' +
+         '<div class="text">' + p.text + '</div>';
+}
+
+function fillPage(el, i) {
+  el.className = el.className.replace(/\bcover\b/g, "").trim();
+  if (el.id === "basePage") el.className = "page" + (PAGES[i].cover ? " cover" : "");
+  else el.className = "face " + (el.id === "flipFront" ? "front" : "back") + (PAGES[i].cover ? " cover" : "");
+  el.innerHTML = pageHTML(i);
+}
+
+function renderBase() {
+  fillPage(basePage, current);
+  indicator.textContent = (current + 1) + " / " + PAGES.length;
+  [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i === current));
+  prevBtn.disabled = current === 0;
+  nextBtn.disabled = current === PAGES.length - 1;
+}
+
+/* ================= Page flip ================= */
+function goTo(target, afterSpeak) {
+  if (flipping || target === current || target < 0 || target >= PAGES.length) return;
+  const dirNext = target > current;
+  flipping = true;
+
+  // The base underneath already shows the target page.
+  const from = current;
+  current = target;
+  renderBase();
+
+  // Build the flipping sheet.
+  if (dirNext) {
+    fillPage(flipFront, from);          // front = page we leave
+    fillPage(flipBack, target);         // back  = page we land on
+  } else {
+    fillPage(flipFront, target);        // front = page we land on
+    fillPage(flipBack, from);           // back  = page we leave
+  }
+  flipLayer.hidden = false;
+  flipLayer.classList.remove("next", "prev");
+  void flipLayer.offsetWidth;           // restart animation
+  flipLayer.classList.add(dirNext ? "next" : "prev");
+
+  flipLayer.addEventListener("animationend", function done() {
+    flipLayer.removeEventListener("animationend", done);
+    flipLayer.hidden = true;
+    flipLayer.classList.remove("next", "prev");
+    flipping = false;
+    if (afterSpeak) speakCurrent(true);
+  });
+}
+
+function manualGo(target) {
+  if (target === current) return;
+  if (auto) {
+    session++;                          // cancel pending chain steps
+    speechSynthesis.cancel();
+    reading = false; updateReadBtn();
+    goTo(target, true);                 // keep auto-reading from the new page
+  } else {
+    stopReading();
+    goTo(target, false);
+  }
+}
+
+prevBtn.addEventListener("click", () => manualGo(current - 1));
+nextBtn.addEventListener("click", () => manualGo(current + 1));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") manualGo(current - 1);
+  if (e.key === "ArrowRight") manualGo(current + 1);
+});
+
+/* Swipe + side tap on the book */
+let touchX = null, touchY = null;
+bookEl.addEventListener("touchstart", (e) => {
+  touchX = e.changedTouches[0].clientX;
+  touchY = e.changedTouches[0].clientY;
+}, { passive: true });
+bookEl.addEventListener("touchend", (e) => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  const dy = e.changedTouches[0].clientY - touchY;
+  touchX = touchY = null;
+  if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+    manualGo(current + (dx < 0 ? 1 : -1));
+  }
+}, { passive: true });
+bookEl.addEventListener("click", (e) => {
+  const r = bookEl.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  if (x < 0.22) manualGo(current - 1);
+  else if (x > 0.78) manualGo(current + 1);
+});
+
+/* ================= Speech (Web Speech API) ================= */
+function pickVoice() {
+  if (voiceCache) return voiceCache;
+  const vs = speechSynthesis.getVoices();
+  voiceCache =
+    vs.find(v => v.lang === "en-US") ||
+    vs.find(v => (v.lang || "").replace("_", "-").startsWith("en-US")) ||
+    vs.find(v => (v.lang || "").toLowerCase().startsWith("en")) ||
+    null;
+  return voiceCache;
+}
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = () => { voiceCache = null; pickVoice(); };
+}
+
+function updateReadBtn() {
+  readBtn.classList.toggle("playing", reading);
+  readBtn.innerHTML = reading ? "⏹&nbsp; Stop" : "▶&nbsp; Read to Me";
+}
+
+function speakCurrent(chain) {
+  if (!("speechSynthesis" in window)) return;
+  const my = ++session;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(PAGES[current].read);
+  u.lang = "en-US";
+  const v = pickVoice();
+  if (v) u.voice = v;
+  u.rate = rate;
+  u.pitch = 1.05;
+  reading = true; updateReadBtn();
+  u.onend = () => {
+    if (my !== session) return;
+    reading = false; updateReadBtn();
+    if (chain && auto && current < PAGES.length - 1) {
+      setTimeout(() => { if (my === session) goTo(current + 1, true); }, 800);
+    }
+  };
+  u.onerror = () => {
+    if (my !== session) return;
+    reading = false; updateReadBtn();
+  };
+  // Small delay after cancel() keeps Chrome from dropping the utterance.
+  setTimeout(() => { if (my === session) speechSynthesis.speak(u); }, 40);
+}
+
+function stopReading() {
+  session++;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  reading = false; updateReadBtn();
+}
+
+readBtn.addEventListener("click", () => {
+  if (reading) stopReading();
+  else speakCurrent(auto);
+});
+
+/* Speed control (3 steps) */
+document.querySelectorAll(".speed button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    rate = parseFloat(btn.dataset.rate);
+    document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
+    if (reading) speakCurrent(auto);   // restart this page at the new speed
+  });
+});
+
+/* Auto-play toggle */
+autoToggle.addEventListener("change", () => {
+  auto = autoToggle.checked;
+  if (auto) speakCurrent(true);
+  else stopReading();
+});
+
+/* ================= Init ================= */
+renderBase();
+updateReadBtn();
+</script>
+</body>
+</html>
