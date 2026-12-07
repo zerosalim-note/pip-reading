@@ -62,6 +62,8 @@
 
   /* ---------- Book row (shelf + continuous) ---------- */
   .book-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .book-row-left { display:flex; align-items:center; gap:8px; }
+  .shelf-btn.off { opacity:.5; }
   .shelf-btn {
     border:none; cursor:pointer; font-family:inherit;
     font-size:19px; line-height:1;
@@ -265,7 +267,10 @@
       <button data-lang="ko">KO</button>
     </div>
     <div class="book-row">
-      <button class="shelf-btn" id="shelfBtn" aria-label="Open book shelf">📚</button>
+      <div class="book-row-left">
+        <button class="shelf-btn" id="shelfBtn" aria-label="Open book shelf">📚</button>
+        <button class="shelf-btn" id="soundBtn" aria-label="Toggle page-turn sound">🔊</button>
+      </div>
       <label class="auto-wrap">연속
         <span class="switch sm">
           <input type="checkbox" id="contToggle" checked>
@@ -486,9 +491,79 @@ const shelfList = document.getElementById("shelfList");
 const shelfTitle = document.getElementById("shelfTitle");
 const shelfBtn = document.getElementById("shelfBtn");
 const shelfClose = document.getElementById("shelfClose");
+const soundBtn = document.getElementById("soundBtn");
 
 /* Preload images (all three books) */
 BOOKS.forEach(b => b.pages.forEach(p => { const im = new Image(); im.src = p.img; }));
+
+/* ================= Page-turn sound (Web Audio, generated) =================
+   A soft paper swish synthesized from white noise: a bandpass filter
+   sweeps up and back down while a gentle gain envelope fades it in and
+   out (~0.42s). No audio files — everything is generated in-page.
+   The AudioContext is only created/resumed inside the first-gesture
+   unlock flow (unlockAudio below), per browser autoplay policy. */
+let audioCtx = null;
+let noiseBuffer = null;
+let soundOn = true;            // page-turn sound only; narration is separate
+
+function ensureAudioCtx() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate));
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  } catch (err) {
+    audioCtx = null;
+    noiseBuffer = null;
+  }
+  return audioCtx;
+}
+
+function playPageTurn() {
+  if (!soundOn || !audioCtx || !noiseBuffer) return;
+  try {
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    const t = audioCtx.currentTime;
+    const dur = 0.42;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.playbackRate.value = 0.9 + Math.random() * 0.25;   // slight natural variation
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(500, t);
+    bp.frequency.exponentialRampToValueAtTime(2100, t + dur * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(650, t + dur);
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 3800;                              // keep it warm, never harsh
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.07);    // gentle peak volume
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp);
+    bp.connect(lp);
+    lp.connect(g);
+    g.connect(audioCtx.destination);
+    src.start(t, Math.random() * 0.4);
+    src.stop(t + dur + 0.05);
+  } catch (err) { /* stay silent if anything goes wrong */ }
+}
+
+/* Sound toggle: silences only the page-turn swish, never the narration */
+soundBtn.addEventListener("click", () => {
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? "🔊" : "🔇";
+  soundBtn.classList.toggle("off", !soundOn);
+  if (soundOn) playPageTurn();   // soft confirmation swish
+});
 
 /* Dots (one per page of the current book; all visible pages light up) */
 function buildDots() {
@@ -585,6 +660,7 @@ function renderBase() {
 
 /* ================= Page flip ================= */
 function runFlip(frontIdx, backIdx, layerClass, animClass, afterSpeak) {
+  playPageTurn();                        // paper swish as the page starts to turn
   fillInto(flipFront, frontIdx, "face front");
   fillInto(flipBack,  backIdx,  "face back");
   flipLayer.hidden = false;
@@ -776,6 +852,7 @@ document.querySelectorAll(".lang-row button").forEach(btn => {
 
 /* ================= Books: open / shelf / continuous ================= */
 function openBook(idx, autoplay) {
+  playPageTurn();                        // soft swish as the new book opens
   stopReading();
   bookIndex = idx;
   PAGES = BOOKS[idx].pages;
@@ -841,6 +918,7 @@ let audioUnlocked = false;
 function unlockAudio(e) {
   if (audioUnlocked) return;
   audioUnlocked = true;
+  ensureAudioCtx();                      // page-turn sound engine wakes up with the same gesture
   tapHint.classList.add("gone");
   if (!auto || reading || flipping) return;
   if (e.type === "pointerdown" && bookEl.contains(e.target)) speakView(true);
