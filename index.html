@@ -20,13 +20,18 @@
     padding:10px 12px calc(10px + env(safe-area-inset-bottom));
     gap:10px;
   }
+  /* Wide landscape (iPad / PC): room for an open-book spread */
+  @media (min-width:768px) and (orientation:landscape) {
+    .app { max-width:1020px; }
+  }
 
   /* ---------- Top bar ---------- */
   .topbar {
-    display:flex; align-items:center; justify-content:space-between;
+    display:flex; flex-direction:column; gap:9px;
     background:rgba(255,251,235,.96); border-radius:18px;
     padding:10px 14px; box-shadow:0 4px 14px rgba(0,0,0,.25);
   }
+  .top-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .topbar .title { font-size:17px; font-weight:800; color:#2b3a67; letter-spacing:.2px; }
   .topbar .title small { display:block; font-size:11px; font-weight:700; color:#8a93b2; }
   .auto-wrap { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:#2b3a67; }
@@ -43,6 +48,18 @@
   .switch input:checked + .track { background:#ffb703; }
   .switch input:checked + .track::after { left:25px; }
 
+  /* ---------- Language switcher ---------- */
+  .lang-row {
+    display:flex; gap:6px;
+    background:#e7ecf8; border-radius:999px; padding:4px;
+  }
+  .lang-row button {
+    flex:1; border:none; cursor:pointer; font-family:inherit;
+    font-size:14px; font-weight:800; color:#5a6582; background:transparent;
+    padding:7px 0; border-radius:999px; transition:background .2s, color .2s;
+  }
+  .lang-row button.on { background:#2b3a67; color:#fff; box-shadow:0 2px 6px rgba(43,58,103,.35); }
+
   /* ---------- Book ---------- */
   .book {
     position:relative; flex:1; min-height:0;
@@ -54,15 +71,38 @@
     background:#fffbea; box-shadow:0 10px 30px rgba(0,0,0,.35);
     display:flex; flex-direction:column;
   }
+  .page[hidden] { display:none; }
   .page img, .face img {
     width:100%; height:62%; object-fit:cover; flex:none; pointer-events:none;
     background:#dbe7ff;
   }
   .page .text, .face .text {
-    flex:1; display:flex; align-items:center; justify-content:center;
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px;
     padding:16px 22px; text-align:center;
     font-size:27px; line-height:1.45; font-weight:700; color:#33324a;
   }
+  .ko-sub { font-size:19px; line-height:1.5; font-weight:700; color:#7a7595; }
+
+  /* ---------- Spread (2-page) layout ---------- */
+  .spread { position:absolute; inset:0; display:flex; }
+  .spread[hidden] { display:none; }
+  .spread .page {
+    position:relative; inset:auto; flex:1 1 0; min-width:0;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .spread .page.left  { border-radius:24px 7px 7px 24px; box-shadow:inset -22px 0 28px -22px rgba(30,30,70,.45), 0 10px 30px rgba(0,0,0,.35); }
+  .spread .page.right { border-radius:7px 24px 24px 7px; box-shadow:inset  22px 0 28px -22px rgba(30,30,70,.45), 0 10px 30px rgba(0,0,0,.35); }
+  .spread .page.blank { background:linear-gradient(180deg,#f7f1de,#efe7cf); }
+  .spread .page .text, .flip.half .face .text { font-size:21px; padding:12px 16px; gap:6px; }
+  .spread .page .ko-sub, .flip.half .face .ko-sub { font-size:15px; }
+  .spread .page img, .flip.half .face img { height:58%; }
+  .spine {
+    position:absolute; top:0; bottom:0; left:50%; width:34px; margin-left:-17px; z-index:2;
+    pointer-events:none;
+    background:linear-gradient(90deg, rgba(30,30,70,0) 0%, rgba(30,30,70,.16) 50%, rgba(30,30,70,0) 100%);
+  }
+
   /* Cover layout */
   .page.cover img, .face.cover img { height:100%; position:absolute; inset:0; }
   .cover .shade {
@@ -74,21 +114,33 @@
     color:#fff; font-size:41px; font-weight:900; line-height:1.15;
     text-shadow:0 3px 0 rgba(43,58,103,.55), 0 6px 18px rgba(0,0,0,.4);
   }
+  .cover .cover-title .ct-ko {
+    display:block; margin-top:8px; font-size:25px; font-weight:800; color:#ffe9a8;
+    text-shadow:0 2px 8px rgba(0,0,0,.55);
+  }
   .cover .cover-sub {
     position:absolute; bottom:8%; left:0; right:0; text-align:center;
     color:#ffe9a8; font-size:19px; font-weight:800;
     text-shadow:0 2px 8px rgba(0,0,0,.55);
   }
+  .cover .cover-sub .cs-ko { display:block; margin-top:4px; font-size:15px; color:#fff; }
+  .spread .page.cover .cover-title, .flip.half .face.cover .cover-title { font-size:30px; }
+  .spread .page.cover .cover-title .ct-ko, .flip.half .face.cover .cover-title .ct-ko { font-size:19px; }
+  .spread .page.cover .cover-sub, .flip.half .face.cover .cover-sub { font-size:15px; }
+
   .flip {
     position:absolute; inset:0; z-index:5;
     transform-style:preserve-3d; pointer-events:none;
   }
+  .flip.half { left:50%; width:50%; right:auto; }
   .flip .face { backface-visibility:hidden; -webkit-backface-visibility:hidden; }
   .flip .face.back { transform:rotateY(180deg); }
   .flip.next { transform-origin:left center; animation:flipNext .62s ease-in-out forwards; }
   .flip.prev { transform-origin:right center; animation:flipPrev .62s ease-in-out forwards; }
+  .flip.prevSpread { transform-origin:left center; animation:flipPrevSpread .62s ease-in-out forwards; }
   @keyframes flipNext { from { transform:rotateY(0deg); } to { transform:rotateY(-180deg); } }
   @keyframes flipPrev { from { transform:rotateY(180deg); } to { transform:rotateY(0deg); } }
+  @keyframes flipPrevSpread { from { transform:rotateY(-180deg); } to { transform:rotateY(0deg); } }
 
   /* ---------- Bottom bar ---------- */
   .bottombar {
@@ -114,7 +166,7 @@
   }
   .read-btn.playing { background:#ef476f; color:#fff; }
   .meta { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .indicator { font-size:14px; font-weight:800; color:#2b3a67; min-width:52px; text-align:center; }
+  .indicator { font-size:14px; font-weight:800; color:#2b3a67; min-width:64px; text-align:center; }
   .dots { display:flex; gap:5px; }
   .dots i { width:8px; height:8px; border-radius:50%; background:#c9d2e8; display:block; }
   .dots i.on { background:#ffb703; }
@@ -133,18 +185,30 @@
 
   <!-- Top bar -->
   <div class="topbar">
-    <div class="title">Pip Counts the Stars<small>Flipbook + Audio Sample</small></div>
-    <label class="auto-wrap">Auto
-      <span class="switch">
-        <input type="checkbox" id="autoToggle">
-        <span class="track"></span>
-      </span>
-    </label>
+    <div class="top-row">
+      <div class="title">Pip Counts the Stars<small>Flipbook + Audio Sample</small></div>
+      <label class="auto-wrap">Auto
+        <span class="switch">
+          <input type="checkbox" id="autoToggle">
+          <span class="track"></span>
+        </span>
+      </label>
+    </div>
+    <div class="lang-row" role="group" aria-label="Language">
+      <button data-lang="en" class="on">EN</button>
+      <button data-lang="bi">한+영</button>
+      <button data-lang="ko">KO</button>
+    </div>
   </div>
 
   <!-- Book -->
   <div class="book" id="book">
     <div class="page" id="basePage"></div>
+    <div class="spread" id="baseSpread" hidden>
+      <div class="page left" id="spreadL"></div>
+      <div class="page right" id="spreadR"></div>
+      <div class="spine"></div>
+    </div>
     <div class="flip" id="flipLayer" hidden>
       <div class="face front" id="flipFront"></div>
       <div class="face back" id="flipBack"></div>
@@ -173,44 +237,64 @@
 
 <script>
 "use strict";
-/* ================= Story data (original) ================= */
+/* ================= Story data (original, EN + KO) ================= */
 const PAGES = [
   { img:"img/cover.png", cover:true,
     title:"Pip Counts the Stars",
     sub:"A Bedtime Counting Story",
-    read:"Pip Counts the Stars. A bedtime counting story." },
+    read:"Pip Counts the Stars. A bedtime counting story.",
+    koTitle:"핍은 별을 세요",
+    koSub:"잠들기 전 숫자 세기 이야기",
+    koRead:"핍은 별을 세요. 잠들기 전 숫자 세기 이야기예요." },
   { img:"img/page1.png",
     text:"The sun went down, and Pip the little fox came out. “Time to count the stars!”",
-    read:"The sun went down, and Pip the little fox came out. Time to count the stars!" },
+    read:"The sun went down, and Pip the little fox came out. Time to count the stars!",
+    koText:"해가 지고, 작은 여우 핍이 나왔어요. “별 셀 시간이다!”",
+    koRead:"해가 지고, 작은 여우 핍이 나왔어요. 별 셀 시간이다!" },
   { img:"img/page2.png",
     text:"One! One big star twinkles in the sky. “Hello, star!” says Pip.",
-    read:"One! One big star twinkles in the sky. Hello, star! says Pip." },
+    read:"One! One big star twinkles in the sky. Hello, star! says Pip.",
+    koText:"하나! 큰 별 하나가 하늘에서 반짝여요. “안녕, 별아!” 핍이 말해요.",
+    koRead:"하나! 큰 별 하나가 하늘에서 반짝여요. 안녕, 별아! 핍이 말해요." },
   { img:"img/page3.png",
     text:"Two! Two stars twinkle, and the Moon smiles. “Hello, Moon!” says Pip.",
-    read:"Two! Two stars twinkle, and the Moon smiles. Hello, Moon! says Pip." },
+    read:"Two! Two stars twinkle, and the Moon smiles. Hello, Moon! says Pip.",
+    koText:"둘! 별 두 개가 반짝이고, 달님이 미소 지어요. “안녕, 달님!” 핍이 말해요.",
+    koRead:"둘! 별 두 개가 반짝이고, 달님이 미소 지어요. 안녕, 달님! 핍이 말해요." },
   { img:"img/page4.png",
     text:"Three! Three stars twinkle over the tree. Owl blinks. “Hoo, hoo!”",
-    read:"Three! Three stars twinkle over the tree. Owl blinks. Hoo, hoo!" },
+    read:"Three! Three stars twinkle over the tree. Owl blinks. Hoo, hoo!",
+    koText:"셋! 별 세 개가 나무 위에서 반짝여요. 부엉이가 눈을 깜빡여요. “부엉, 부엉!”",
+    koRead:"셋! 별 세 개가 나무 위에서 반짝여요. 부엉이가 눈을 깜빡여요. 부엉, 부엉!" },
   { img:"img/page5.png",
     text:"Four! Four stars twinkle, and the fireflies dance. Pip dances too!",
-    read:"Four! Four stars twinkle, and the fireflies dance. Pip dances too!" },
+    read:"Four! Four stars twinkle, and the fireflies dance. Pip dances too!",
+    koText:"넷! 별 네 개가 반짝이고, 반딧불이들이 춤을 춰요. 핍도 함께 춤춰요!",
+    koRead:"넷! 별 네 개가 반짝이고, 반딧불이들이 춤을 춰요. 핍도 함께 춤춰요!" },
   { img:"img/page6.png",
     text:"Five! Five stars twinkle. Pip yawns. “Good night, stars. Good night, Moon.”",
-    read:"Five! Five stars twinkle. Pip yawns. Good night, stars. Good night, Moon." }
+    read:"Five! Five stars twinkle. Pip yawns. Good night, stars. Good night, Moon.",
+    koText:"다섯! 별 다섯 개가 반짝여요. 핍이 하품을 해요. “잘 자, 별들아. 잘 자, 달님.”",
+    koRead:"다섯! 별 다섯 개가 반짝여요. 핍이 하품을 해요. 잘 자, 별들아. 잘 자, 달님." }
 ];
 
 /* ================= State ================= */
-let current = 0;
+let lang = "en";           // "en" | "bi" | "ko"
+let viewIndex = 0;         // index into views[]
+let views = [];
 let flipping = false;
 let auto = false;
 let reading = false;
 let rate = 1.0;
 let session = 0;           // invalidates stale utterance callbacks
-let voiceCache = null;
+const voiceByLang = {};    // "en" | "ko" -> SpeechSynthesisVoice|null
 
 /* ================= DOM ================= */
 const bookEl   = document.getElementById("book");
 const basePage = document.getElementById("basePage");
+const baseSpread = document.getElementById("baseSpread");
+const spreadL  = document.getElementById("spreadL");
+const spreadR  = document.getElementById("spreadR");
 const flipLayer= document.getElementById("flipLayer");
 const flipFront= document.getElementById("flipFront");
 const flipBack = document.getElementById("flipBack");
@@ -224,87 +308,141 @@ const autoToggle = document.getElementById("autoToggle");
 /* Preload images */
 PAGES.forEach(p => { const im = new Image(); im.src = p.img; });
 
-/* Dots */
+/* Dots (one per page; all visible pages light up) */
 PAGES.forEach(() => { const d = document.createElement("i"); dotsEl.appendChild(d); });
 
+/* ================= Layout / views ================= */
+const spreadMQ = window.matchMedia("(min-width: 768px) and (orientation: landscape)");
+function isSpread() { return spreadMQ.matches; }
+
+function computeViews() {
+  if (!isSpread()) return PAGES.map((_, i) => [i]);
+  // Cover alone on the right half, then pairs; a lone last page sits on the left.
+  const v = [[null, 0]];
+  for (let i = 1; i < PAGES.length; i += 2) {
+    v.push([i, (i + 1 < PAGES.length) ? i + 1 : null]);
+  }
+  return v;
+}
+
+/* ================= Page rendering ================= */
 function pageHTML(i) {
   const p = PAGES[i];
   if (p.cover) {
+    let title = p.title, sub = p.sub;
+    if (lang === "ko") { title = p.koTitle; sub = p.koSub; }
+    if (lang === "bi") {
+      title = p.title + '<span class="ct-ko">' + p.koTitle + "</span>";
+      sub   = p.sub   + '<span class="cs-ko">' + p.koSub   + "</span>";
+    }
     return '<img src="' + p.img + '" alt="">' +
            '<div class="shade"></div>' +
-           '<div class="cover-title">' + p.title + '</div>' +
-           '<div class="cover-sub">' + p.sub + '</div>';
+           '<div class="cover-title">' + title + "</div>" +
+           '<div class="cover-sub">' + sub + "</div>";
+  }
+  if (lang === "ko") {
+    return '<img src="' + p.img + '" alt="">' +
+           '<div class="text"><div>' + p.koText + "</div></div>";
+  }
+  if (lang === "bi") {
+    return '<img src="' + p.img + '" alt="">' +
+           '<div class="text"><div>' + p.text + '</div>' +
+           '<div class="ko-sub">' + p.koText + "</div></div>";
   }
   return '<img src="' + p.img + '" alt="">' +
-         '<div class="text">' + p.text + '</div>';
+         '<div class="text"><div>' + p.text + "</div></div>";
 }
 
-function fillPage(el, i) {
-  el.className = el.className.replace(/\bcover\b/g, "").trim();
-  if (el.id === "basePage") el.className = "page" + (PAGES[i].cover ? " cover" : "");
-  else el.className = "face " + (el.id === "flipFront" ? "front" : "back") + (PAGES[i].cover ? " cover" : "");
+function fillInto(el, i, baseClass) {
+  if (i === null || i === undefined) {
+    el.className = baseClass + " blank";
+    el.innerHTML = "";
+    return;
+  }
+  el.className = baseClass + (PAGES[i].cover ? " cover" : "");
   el.innerHTML = pageHTML(i);
 }
 
+function visiblePages() {
+  return views[viewIndex].filter(x => x !== null);
+}
+
 function renderBase() {
-  fillPage(basePage, current);
-  indicator.textContent = (current + 1) + " / " + PAGES.length;
-  [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i === current));
-  prevBtn.disabled = current === 0;
-  nextBtn.disabled = current === PAGES.length - 1;
+  if (isSpread()) {
+    basePage.hidden = true;
+    baseSpread.hidden = false;
+    fillInto(spreadL, views[viewIndex][0], "page left");
+    fillInto(spreadR, views[viewIndex][1], "page right");
+  } else {
+    baseSpread.hidden = true;
+    basePage.hidden = false;
+    fillInto(basePage, views[viewIndex][0], "page");
+  }
+  const vis = visiblePages();
+  indicator.textContent = (vis.length === 2)
+    ? (vis[0] + 1) + "–" + (vis[1] + 1) + " / " + PAGES.length
+    : (vis[0] + 1) + " / " + PAGES.length;
+  [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", vis.includes(i)));
+  prevBtn.disabled = viewIndex === 0;
+  nextBtn.disabled = viewIndex === views.length - 1;
 }
 
 /* ================= Page flip ================= */
-function goTo(target, afterSpeak) {
-  if (flipping || target === current || target < 0 || target >= PAGES.length) return;
-  const dirNext = target > current;
-  flipping = true;
-
-  // The base underneath already shows the target page.
-  const from = current;
-  current = target;
-  renderBase();
-
-  // Build the flipping sheet.
-  if (dirNext) {
-    fillPage(flipFront, from);          // front = page we leave
-    fillPage(flipBack, target);         // back  = page we land on
-  } else {
-    fillPage(flipFront, target);        // front = page we land on
-    fillPage(flipBack, from);           // back  = page we leave
-  }
+function runFlip(frontIdx, backIdx, layerClass, animClass, afterSpeak) {
+  fillInto(flipFront, frontIdx, "face front");
+  fillInto(flipBack,  backIdx,  "face back");
   flipLayer.hidden = false;
-  flipLayer.classList.remove("next", "prev");
+  flipLayer.className = "flip " + layerClass;
   void flipLayer.offsetWidth;           // restart animation
-  flipLayer.classList.add(dirNext ? "next" : "prev");
-
+  flipLayer.classList.add(animClass);
   flipLayer.addEventListener("animationend", function done() {
     flipLayer.removeEventListener("animationend", done);
     flipLayer.hidden = true;
-    flipLayer.classList.remove("next", "prev");
+    flipLayer.className = "flip";
     flipping = false;
-    if (afterSpeak) speakCurrent(true);
+    if (afterSpeak) speakView(true);
   });
 }
 
-function manualGo(target) {
-  if (target === current) return;
-  if (auto) {
-    session++;                          // cancel pending chain steps
-    speechSynthesis.cancel();
-    reading = false; updateReadBtn();
-    goTo(target, true);                 // keep auto-reading from the new page
+function goToView(target, afterSpeak) {
+  if (flipping || target === viewIndex || target < 0 || target >= views.length) return;
+  const dirNext = target > viewIndex;
+  const fromView = views[viewIndex];
+  const toView = views[target];
+  flipping = true;
+  viewIndex = target;
+  renderBase();                          // base underneath already shows the target
+
+  if (!isSpread()) {
+    if (dirNext) runFlip(fromView[0], toView[0], "", "next", afterSpeak);
+    else         runFlip(toView[0], fromView[0], "", "prev", afterSpeak);
+  } else if (dirNext) {
+    // Sheet on the right half flips over the spine to the left.
+    runFlip(fromView[1], toView[0], "half", "next", afterSpeak);
   } else {
-    stopReading();
-    goTo(target, false);
+    // Sheet starts folded over the left half and flips back to the right.
+    runFlip(toView[1], fromView[0], "half", "prevSpread", afterSpeak);
   }
 }
 
-prevBtn.addEventListener("click", () => manualGo(current - 1));
-nextBtn.addEventListener("click", () => manualGo(current + 1));
+function manualGo(target) {
+  if (target === viewIndex) return;
+  if (auto) {
+    session++;                          // cancel pending chain steps
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    reading = false; updateReadBtn();
+    goToView(target, true);             // keep auto-reading from the new view
+  } else {
+    stopReading();
+    goToView(target, false);
+  }
+}
+
+prevBtn.addEventListener("click", () => manualGo(viewIndex - 1));
+nextBtn.addEventListener("click", () => manualGo(viewIndex + 1));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowLeft") manualGo(current - 1);
-  if (e.key === "ArrowRight") manualGo(current + 1);
+  if (e.key === "ArrowLeft") manualGo(viewIndex - 1);
+  if (e.key === "ArrowRight") manualGo(viewIndex + 1);
 });
 
 /* Swipe + side tap on the book */
@@ -319,29 +457,33 @@ bookEl.addEventListener("touchend", (e) => {
   const dy = e.changedTouches[0].clientY - touchY;
   touchX = touchY = null;
   if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
-    manualGo(current + (dx < 0 ? 1 : -1));
+    manualGo(viewIndex + (dx < 0 ? 1 : -1));
   }
 }, { passive: true });
 bookEl.addEventListener("click", (e) => {
   const r = bookEl.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width;
-  if (x < 0.22) manualGo(current - 1);
-  else if (x > 0.78) manualGo(current + 1);
+  if (x < 0.22) manualGo(viewIndex - 1);
+  else if (x > 0.78) manualGo(viewIndex + 1);
 });
 
 /* ================= Speech (Web Speech API) ================= */
-function pickVoice() {
-  if (voiceCache) return voiceCache;
+function pickVoice(l) {
+  if (l in voiceByLang) return voiceByLang[l];
   const vs = speechSynthesis.getVoices();
-  voiceCache =
-    vs.find(v => v.lang === "en-US") ||
-    vs.find(v => (v.lang || "").replace("_", "-").startsWith("en-US")) ||
-    vs.find(v => (v.lang || "").toLowerCase().startsWith("en")) ||
+  const full = (l === "ko") ? "ko-KR" : "en-US";
+  voiceByLang[l] =
+    vs.find(v => v.lang === full) ||
+    vs.find(v => (v.lang || "").replace("_", "-").startsWith(full)) ||
+    vs.find(v => (v.lang || "").toLowerCase().startsWith(l)) ||
     null;
-  return voiceCache;
+  return voiceByLang[l];
 }
 if ("speechSynthesis" in window) {
-  speechSynthesis.onvoiceschanged = () => { voiceCache = null; pickVoice(); };
+  speechSynthesis.onvoiceschanged = () => {
+    Object.keys(voiceByLang).forEach(k => delete voiceByLang[k]);
+    pickVoice("en"); pickVoice("ko");
+  };
 }
 
 function updateReadBtn() {
@@ -349,30 +491,48 @@ function updateReadBtn() {
   readBtn.innerHTML = reading ? "⏹&nbsp; Stop" : "▶&nbsp; Read to Me";
 }
 
-function speakCurrent(chain) {
+/* Utterance queue for the visible view: left page first, then right.
+   Bilingual reads English first, then Korean, page by page. */
+function buildQueue() {
+  const list = [];
+  visiblePages().forEach(i => {
+    const p = PAGES[i];
+    if (lang === "en" || lang === "bi") list.push({ text: p.read,   l: "en" });
+    if (lang === "ko" || lang === "bi") list.push({ text: p.koRead, l: "ko" });
+  });
+  return list;
+}
+
+function speakView(chain) {
   if (!("speechSynthesis" in window)) return;
   const my = ++session;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(PAGES[current].read);
-  u.lang = "en-US";
-  const v = pickVoice();
-  if (v) u.voice = v;
-  u.rate = rate;
-  u.pitch = 1.05;
+  const list = buildQueue();
+  let idx = 0;
   reading = true; updateReadBtn();
-  u.onend = () => {
+
+  const step = () => {
     if (my !== session) return;
-    reading = false; updateReadBtn();
-    if (chain && auto && current < PAGES.length - 1) {
-      setTimeout(() => { if (my === session) goTo(current + 1, true); }, 800);
+    if (idx >= list.length) {
+      reading = false; updateReadBtn();
+      if (chain && auto && viewIndex < views.length - 1) {
+        setTimeout(() => { if (my === session) goToView(viewIndex + 1, true); }, 800);
+      }
+      return;
     }
-  };
-  u.onerror = () => {
-    if (my !== session) return;
-    reading = false; updateReadBtn();
+    const item = list[idx++];
+    const u = new SpeechSynthesisUtterance(item.text);
+    u.lang = (item.l === "ko") ? "ko-KR" : "en-US";
+    const v = pickVoice(item.l);
+    if (v) u.voice = v;
+    u.rate = rate;
+    u.pitch = 1.05;
+    u.onend = step;
+    u.onerror = () => { if (my === session) step(); };
+    speechSynthesis.speak(u);
   };
   // Small delay after cancel() keeps Chrome from dropping the utterance.
-  setTimeout(() => { if (my === session) speechSynthesis.speak(u); }, 40);
+  setTimeout(() => { if (my === session) step(); }, 40);
 }
 
 function stopReading() {
@@ -383,7 +543,7 @@ function stopReading() {
 
 readBtn.addEventListener("click", () => {
   if (reading) stopReading();
-  else speakCurrent(auto);
+  else speakView(auto);
 });
 
 /* Speed control (3 steps) */
@@ -391,18 +551,47 @@ document.querySelectorAll(".speed button").forEach(btn => {
   btn.addEventListener("click", () => {
     rate = parseFloat(btn.dataset.rate);
     document.querySelectorAll(".speed button").forEach(b => b.classList.toggle("on", b === btn));
-    if (reading) speakCurrent(auto);   // restart this page at the new speed
+    if (reading) speakView(auto);      // restart this view at the new speed
   });
 });
 
 /* Auto-play toggle */
 autoToggle.addEventListener("change", () => {
   auto = autoToggle.checked;
-  if (auto) speakCurrent(true);
+  if (auto) speakView(true);
   else stopReading();
 });
 
+/* ================= Language switcher ================= */
+document.querySelectorAll(".lang-row button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.lang === lang) return;
+    lang = btn.dataset.lang;
+    document.querySelectorAll(".lang-row button").forEach(b => b.classList.toggle("on", b === btn));
+    stopReading();                     // cut any speech in the old language
+    renderBase();                      // re-render current view in the new language
+    if (auto) speakView(true);         // keep auto-reading, now in the new language
+  });
+});
+
+/* ================= Resize / orientation ================= */
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const anchor = visiblePages()[0];            // stay on the same content
+    const wasReading = reading;
+    views = computeViews();
+    viewIndex = views.findIndex(v => v.includes(anchor));
+    if (viewIndex < 0) viewIndex = 0;
+    renderBase();
+    if (wasReading) speakView(auto);
+  }, 150);
+});
+
 /* ================= Init ================= */
+views = computeViews();
+viewIndex = 0;
 renderBase();
 updateReadBtn();
 </script>
