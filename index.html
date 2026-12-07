@@ -497,9 +497,10 @@ const soundBtn = document.getElementById("soundBtn");
 BOOKS.forEach(b => b.pages.forEach(p => { const im = new Image(); im.src = p.img; }));
 
 /* ================= Page-turn sound (Web Audio, generated) =================
-   A soft paper swish synthesized from white noise: a bandpass filter
-   sweeps up and back down while a gentle gain envelope fades it in and
-   out (~0.42s). No audio files — everything is generated in-page.
+   A quiet, natural paper rustle: two short bursts of white noise through
+   a fixed lowpass filter (~1100 Hz) — a main rustle plus a fainter echo
+   ~70ms later for paper's double texture. No pitch sweep (that sounded
+   synthetic), low peak gain (~0.15). No audio files — generated in-page.
    The AudioContext is only created/resumed inside the first-gesture
    unlock flow (unlockAudio below), per browser autoplay policy. */
 let audioCtx = null;
@@ -526,6 +527,24 @@ function ensureAudioCtx() {
   return audioCtx;
 }
 
+function rustle(startAt, peak, dur) {
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.playbackRate.value = 0.9 + Math.random() * 0.2;    // slight natural variation
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 1000 + Math.random() * 300;       // ~1000–1300 Hz, no sweep
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, startAt);
+  g.gain.exponentialRampToValueAtTime(peak, startAt + 0.01);          // fast ~10ms attack
+  g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);        // smooth decay
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(audioCtx.destination);
+  src.start(startAt, Math.random() * 0.5);
+  src.stop(startAt + dur + 0.05);
+}
+
 function playPageTurn() {
   if (!soundOn) return;
   if (!audioCtx || !noiseBuffer) ensureAudioCtx();   // self-heal if the unlock gesture was missed
@@ -533,29 +552,9 @@ function playPageTurn() {
   try {
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     const t = audioCtx.currentTime;
-    const dur = 0.42;
-    const src = audioCtx.createBufferSource();
-    src.buffer = noiseBuffer;
-    src.playbackRate.value = 0.9 + Math.random() * 0.25;   // slight natural variation
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.Q.value = 0.9;
-    bp.frequency.setValueAtTime(500, t);
-    bp.frequency.exponentialRampToValueAtTime(2100, t + dur * 0.45);
-    bp.frequency.exponentialRampToValueAtTime(650, t + dur);
-    const lp = audioCtx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 3800;                              // keep it warm, never harsh
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.38, t + 0.07);    // peak volume (audible on phone speakers)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(bp);
-    bp.connect(lp);
-    lp.connect(g);
-    g.connect(audioCtx.destination);
-    src.start(t, Math.random() * 0.4);
-    src.stop(t + dur + 0.05);
+    const peak = 0.15;                                   // quiet — Park: previous was too loud
+    rustle(t, peak, 0.28);                                            // main rustle
+    rustle(t + 0.07 + Math.random() * 0.02, peak * 0.4, 0.2);         // faint second rustle ~70ms later
   } catch (err) { /* stay silent if anything goes wrong */ }
 }
 
