@@ -63,7 +63,6 @@
   /* ---------- Book row (shelf + continuous) ---------- */
   .book-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .book-row-left { display:flex; align-items:center; gap:8px; }
-  .shelf-btn.off { opacity:.5; }
   .shelf-btn {
     border:none; cursor:pointer; font-family:inherit;
     font-size:19px; line-height:1;
@@ -302,7 +301,7 @@
       <div class="face front" id="flipFront"></div>
       <div class="face back" id="flipBack"></div>
     </div>
-    <div class="tap-hint" id="tapHint">Tap the book to start the story 🔊</div>
+    <div class="tap-hint" id="tapHint">Tap the book to start the story</div>
   </div>
 
   <!-- Bottom bar -->
@@ -496,75 +495,25 @@ const soundBtn = document.getElementById("soundBtn");
 /* Preload images (all three books) */
 BOOKS.forEach(b => b.pages.forEach(p => { const im = new Image(); im.src = p.img; }));
 
-/* ================= Page-turn sound (Web Audio, generated) =================
-   A quiet, natural paper rustle: two short bursts of white noise through
-   a fixed lowpass filter (~1100 Hz) — a main rustle plus a fainter echo
-   ~70ms later for paper's double texture. No pitch sweep (that sounded
-   synthetic), low peak gain (~0.15). No audio files — generated in-page.
-   The AudioContext is only created/resumed inside the first-gesture
-   unlock flow (unlockAudio below), per browser autoplay policy. */
-let audioCtx = null;
-let noiseBuffer = null;
-let soundOn = true;            // page-turn sound only; narration is separate
-
-function ensureAudioCtx() {
-  if (audioCtx) {
-    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-    return audioCtx;
-  }
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    audioCtx = new AC();
-    const len = Math.max(1, Math.floor(audioCtx.sampleRate));
-    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  } catch (err) {
-    audioCtx = null;
-    noiseBuffer = null;
-  }
-  return audioCtx;
-}
-
-function rustle(startAt, peak, dur) {
-  const src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer;
-  src.playbackRate.value = 0.9 + Math.random() * 0.2;    // slight natural variation
-  const lp = audioCtx.createBiquadFilter();
-  lp.type = "lowpass";
-  lp.frequency.value = 1000 + Math.random() * 300;       // ~1000–1300 Hz, no sweep
-  const g = audioCtx.createGain();
-  g.gain.setValueAtTime(0.0001, startAt);
-  g.gain.exponentialRampToValueAtTime(peak, startAt + 0.01);          // fast ~10ms attack
-  g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);        // smooth decay
-  src.connect(lp);
-  lp.connect(g);
-  g.connect(audioCtx.destination);
-  src.start(startAt, Math.random() * 0.5);
-  src.stop(startAt + dur + 0.05);
-}
-
+/* ================= Page-turn sound (manual turns only) =================
+   Real recording: "Page Turn" by qubodup, CC0 —
+   https://freesound.org/people/qubodup/sounds/442857/
+   Played only from manualGo(), i.e. when the reader turns a page by hand
+   (swipe, ◀ ▶ buttons, edge taps, arrow keys). Auto-advance flips call
+   goToView() directly and continuous-play book changes call openBook(),
+   so neither of those paths makes this sound. */
+const pageTurnAudio = new Audio("page-turn.mp3");
+pageTurnAudio.preload = "auto";
+pageTurnAudio.volume = 0.5;
+let pageTurnSoundOn = true;
 function playPageTurn() {
-  if (!soundOn) return;
-  if (!audioCtx || !noiseBuffer) ensureAudioCtx();   // self-heal if the unlock gesture was missed
-  if (!audioCtx || !noiseBuffer) return;
+  if (!pageTurnSoundOn) return;
   try {
-    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-    const t = audioCtx.currentTime;
-    const peak = 0.15;                                   // quiet — Park: previous was too loud
-    rustle(t, peak, 0.28);                                            // main rustle
-    rustle(t + 0.07 + Math.random() * 0.02, peak * 0.4, 0.2);         // faint second rustle ~70ms later
-  } catch (err) { /* stay silent if anything goes wrong */ }
+    pageTurnAudio.currentTime = 0;                 // restart on rapid consecutive turns
+    const p = pageTurnAudio.play();
+    if (p && p.catch) p.catch(() => {});           // ignore autoplay rejections silently
+  } catch (e) { /* stay silent if playback is unavailable */ }
 }
-
-/* Sound toggle: silences only the page-turn swish, never the narration */
-soundBtn.addEventListener("click", () => {
-  soundOn = !soundOn;
-  soundBtn.textContent = soundOn ? "🔊" : "🔇";
-  soundBtn.classList.toggle("off", !soundOn);
-  if (soundOn) playPageTurn();   // soft confirmation swish
-});
 
 /* Dots (one per page of the current book; all visible pages light up) */
 function buildDots() {
@@ -661,7 +610,6 @@ function renderBase() {
 
 /* ================= Page flip ================= */
 function runFlip(frontIdx, backIdx, layerClass, animClass, afterSpeak) {
-  playPageTurn();                        // paper swish as the page starts to turn
   fillInto(flipFront, frontIdx, "face front");
   fillInto(flipBack,  backIdx,  "face back");
   flipLayer.hidden = false;
@@ -701,6 +649,7 @@ function goToView(target, afterSpeak) {
 function manualGo(target) {
   if (target === viewIndex) return;
   if (target < 0 || target >= views.length) return;  // don't kill the auto chain on an out-of-range swipe/tap
+  if (!flipping) playPageTurn();                     // real page-turn sound — hand turns only
   if (auto) {
     session++;                          // cancel pending chain steps
     if ("speechSynthesis" in window) speechSynthesis.cancel();
@@ -853,7 +802,6 @@ document.querySelectorAll(".lang-row button").forEach(btn => {
 
 /* ================= Books: open / shelf / continuous ================= */
 function openBook(idx, autoplay) {
-  playPageTurn();                        // soft swish as the new book opens
   stopReading();
   bookIndex = idx;
   PAGES = BOOKS[idx].pages;
@@ -886,6 +834,10 @@ function renderShelf() {
 }
 function openShelf() { renderShelf(); shelfEl.hidden = false; }
 function closeShelf() { shelfEl.hidden = true; }
+soundBtn.addEventListener("click", () => {
+  pageTurnSoundOn = !pageTurnSoundOn;
+  soundBtn.textContent = pageTurnSoundOn ? "🔊" : "🔇";
+});
 shelfBtn.addEventListener("click", openShelf);
 shelfClose.addEventListener("click", closeShelf);
 shelfEl.addEventListener("click", (e) => { if (e.target === shelfEl) closeShelf(); });
@@ -919,7 +871,6 @@ let audioUnlocked = false;
 function unlockAudio(e) {
   if (audioUnlocked) return;
   audioUnlocked = true;
-  ensureAudioCtx();                      // page-turn sound engine wakes up with the same gesture
   tapHint.classList.add("gone");
   if (!auto || reading || flipping) return;
   if (e.type === "pointerdown" && bookEl.contains(e.target)) speakView(true);
