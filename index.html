@@ -15,14 +15,10 @@
     overflow:hidden;
   }
   .app {
-    width:100%; max-width:430px; height:100dvh;
+    width:100%; height:100dvh;
     display:flex; flex-direction:column;
     padding:10px 12px calc(10px + env(safe-area-inset-bottom));
     gap:10px;
-  }
-  /* Wide landscape (iPad / PC): room for an open-book spread */
-  @media (min-width:768px) and (orientation:landscape) {
-    .app { max-width:1020px; }
   }
 
   /* ---------- Top bar ---------- */
@@ -110,8 +106,11 @@
   .si-sub { font-size:12px; font-weight:700; color:#8a93b2; line-height:1.25; }
 
   /* ---------- Book ---------- */
+  /* Sized by fitBook() in JS: the largest 3:4 page (or 3:2 spread) box
+     that fits the viewport between the bars, centered; any letterbox
+     area shows the body's soft dark gradient. */
   .book {
-    position:relative; flex:1; min-height:0;
+    position:relative; flex:none; align-self:center;
     perspective:1600px; border-radius:24px;
     touch-action:none; user-select:none; -webkit-user-select:none;
   }
@@ -121,17 +120,19 @@
     display:flex; flex-direction:column;
   }
   .page[hidden] { display:none; }
+  /* aspect-ratio matches the 1920x1280 illustrations exactly: no cropping */
   .page img, .face img {
-    width:100%; height:62%; object-fit:cover; flex:none; pointer-events:none;
+    width:100%; aspect-ratio:3/2; object-fit:cover; flex:none; pointer-events:none;
     background:#dbe7ff;
   }
+  /* Text sizes are in em, scaled by the font-size fitBook() sets on .book */
   .page .text, .face .text {
     flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:8px;
-    padding:16px 22px; text-align:center;
-    font-size:27px; line-height:1.45; font-weight:700; color:#33324a;
+    gap:.3em;
+    padding:.59em .81em; text-align:center;
+    font-size:1em; line-height:1.45; font-weight:700; color:#33324a;
   }
-  .ko-sub { font-size:19px; line-height:1.5; font-weight:700; color:#7a7595; }
+  .ko-sub { font-size:.7em; line-height:1.5; font-weight:700; color:#7a7595; }
 
   /* ---------- Spread (2-page) layout ---------- */
   .spread { position:absolute; inset:0; display:flex; }
@@ -143,9 +144,8 @@
   .spread .page.left  { border-radius:24px 7px 7px 24px; box-shadow:inset -22px 0 28px -22px rgba(30,30,70,.45), 0 10px 30px rgba(0,0,0,.35); }
   .spread .page.right { border-radius:7px 24px 24px 7px; box-shadow:inset  22px 0 28px -22px rgba(30,30,70,.45), 0 10px 30px rgba(0,0,0,.35); }
   .spread .page.blank { background:linear-gradient(180deg,#f7f1de,#efe7cf); }
-  .spread .page .text, .flip.half .face .text { font-size:21px; padding:12px 16px; gap:6px; }
-  .spread .page .ko-sub, .flip.half .face .ko-sub { font-size:15px; }
-  .spread .page img, .flip.half .face img { height:58%; }
+  .spread .page .text, .flip.half .face .text { font-size:.62em; padding:.57em .76em; gap:.29em; }
+  .spread .page .ko-sub, .flip.half .face .ko-sub { font-size:.71em; }
   .spine {
     position:absolute; top:0; bottom:0; left:50%; width:34px; margin-left:-17px; z-index:2;
     pointer-events:none;
@@ -160,22 +160,22 @@
   }
   .cover .cover-title {
     position:absolute; top:9%; left:0; right:0; text-align:center; padding:0 20px;
-    color:#fff; font-size:41px; font-weight:900; line-height:1.15;
+    color:#fff; font-size:1.52em; font-weight:900; line-height:1.15;
     text-shadow:0 3px 0 rgba(43,58,103,.55), 0 6px 18px rgba(0,0,0,.4);
   }
   .cover .cover-title .ct-ko {
-    display:block; margin-top:8px; font-size:25px; font-weight:800; color:#ffe9a8;
+    display:block; margin-top:8px; font-size:.61em; font-weight:800; color:#ffe9a8;
     text-shadow:0 2px 8px rgba(0,0,0,.55);
   }
   .cover .cover-sub {
     position:absolute; bottom:8%; left:0; right:0; text-align:center;
-    color:#ffe9a8; font-size:19px; font-weight:800;
+    color:#ffe9a8; font-size:.7em; font-weight:800;
     text-shadow:0 2px 8px rgba(0,0,0,.55);
   }
-  .cover .cover-sub .cs-ko { display:block; margin-top:4px; font-size:15px; color:#fff; }
-  .spread .page.cover .cover-title, .flip.half .face.cover .cover-title { font-size:30px; }
-  .spread .page.cover .cover-title .ct-ko, .flip.half .face.cover .cover-title .ct-ko { font-size:19px; }
-  .spread .page.cover .cover-sub, .flip.half .face.cover .cover-sub { font-size:15px; }
+  .cover .cover-sub .cs-ko { display:block; margin-top:4px; font-size:.79em; color:#fff; }
+  .spread .page.cover .cover-title, .flip.half .face.cover .cover-title { font-size:.88em; }
+  .spread .page.cover .cover-title .ct-ko, .flip.half .face.cover .cover-title .ct-ko { font-size:.63em; }
+  .spread .page.cover .cover-sub, .flip.half .face.cover .cover-sub { font-size:.44em; }
 
   .flip {
     position:absolute; inset:0; z-index:5;
@@ -244,6 +244,18 @@
   }
   .speed button.on { background:#2b3a67; color:#fff; border-color:#2b3a67; }
   .hint { text-align:center; font-size:11px; color:rgba(255,255,255,.75); font-weight:700; }
+
+  /* Short landscape screens (rotated phones): slim the bars so the book keeps room */
+  @media (orientation:landscape) and (max-height:520px) {
+    .app { padding:6px 10px; gap:6px; }
+    .topbar { padding:7px 10px; gap:6px; }
+    .topbar .title { font-size:14px; }
+    .topbar .title small { display:none; }
+    .bottombar { padding:7px 10px; gap:6px; }
+    .nav-btn { width:44px; height:44px; font-size:20px; }
+    .read-btn { height:44px; font-size:16px; }
+    .hint { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -268,6 +280,7 @@
     <div class="book-row">
       <div class="book-row-left">
         <button class="shelf-btn" id="shelfBtn" aria-label="Open book shelf">📚</button>
+        <button class="shelf-btn" id="fsBtn" aria-label="Toggle fullscreen">⛶</button>
       </div>
       <label class="auto-wrap">연속
         <span class="switch sm">
@@ -489,6 +502,11 @@ const shelfList = document.getElementById("shelfList");
 const shelfTitle = document.getElementById("shelfTitle");
 const shelfBtn = document.getElementById("shelfBtn");
 const shelfClose = document.getElementById("shelfClose");
+const appEl    = document.querySelector(".app");
+const topbarEl = document.querySelector(".topbar");
+const bottombarEl = document.querySelector(".bottombar");
+const hintEl   = document.querySelector(".hint");
+const fsBtn    = document.getElementById("fsBtn");
 
 /* Preload images (all three books) */
 BOOKS.forEach(b => b.pages.forEach(p => { const im = new Image(); im.src = p.img; }));
@@ -512,6 +530,49 @@ function computeViews() {
   }
   return v;
 }
+
+/* ================= Fullscreen sizing =================
+   The book takes the largest box with the page aspect (3:4 single page,
+   3:2 spread) that fits between the top/bottom bars, centered in the
+   viewport; leftover space shows the dark body gradient. Page text is
+   sized in em off the font-size set here, so it scales with the book. */
+const PAGE_AR = 0.75, SPREAD_AR = 1.5;
+function fitBook() {
+  const cs = getComputedStyle(appEl);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const gap = parseFloat(cs.gap) || 0;
+  const availW = Math.max(0, appEl.clientWidth - padX);
+  const availH = Math.max(0, appEl.clientHeight - padY - gap * 3
+    - topbarEl.offsetHeight - bottombarEl.offsetHeight - hintEl.offsetHeight);
+  const ar = isSpread() ? SPREAD_AR : PAGE_AR;
+  let w = availW, h = w / ar;
+  if (h > availH) { h = availH; w = h * ar; }
+  bookEl.style.width = Math.floor(w) + "px";
+  bookEl.style.height = Math.floor(h) + "px";
+  const pageW = isSpread() ? w / 2 : w;
+  bookEl.style.fontSize = (pageW * 0.0692) + "px";
+}
+
+/* ================= Fullscreen toggle ================= */
+function fsActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function updateFsBtn() { fsBtn.textContent = fsActive() ? "✕" : "⛶"; }
+if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) {
+  fsBtn.style.display = "none";   // no element fullscreen on this browser (e.g. iPhone Safari)
+}
+fsBtn.addEventListener("click", () => {
+  try {
+    if (fsActive()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); }
+    } else {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req) { const p = req.call(document.documentElement); if (p && p.catch) p.catch(() => {}); }
+    }
+  } catch (err) { /* fullscreen unsupported — the layout still fills the screen */ }
+});
+document.addEventListener("fullscreenchange", () => { updateFsBtn(); fitBook(); });
+document.addEventListener("webkitfullscreenchange", () => { updateFsBtn(); fitBook(); });
 
 /* ================= Page rendering ================= */
 function pageHTML(i) {
@@ -823,6 +884,7 @@ let resizeTimer = null;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    fitBook();
     const anchor = visiblePages()[0];            // stay on the same content
     const wasReading = reading;
     views = computeViews();
@@ -855,6 +917,7 @@ document.addEventListener("keydown", unlockAudio);
 views = computeViews();
 viewIndex = 0;
 buildDots();
+fitBook();
 renderBase();
 updateReadBtn();
 </script>
