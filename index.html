@@ -60,6 +60,54 @@
   }
   .lang-row button.on { background:#2b3a67; color:#fff; box-shadow:0 2px 6px rgba(43,58,103,.35); }
 
+  /* ---------- Book row (shelf + continuous) ---------- */
+  .book-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .shelf-btn {
+    border:none; cursor:pointer; font-family:inherit;
+    font-size:19px; line-height:1;
+    background:#e7ecf8; border-radius:12px; padding:8px 16px;
+    transition:transform .08s, background .2s;
+  }
+  .shelf-btn:active { transform:scale(.94); }
+  .switch.sm { width:44px; height:26px; }
+  .switch.sm .track::after { width:20px; height:20px; }
+  .switch.sm input:checked + .track::after { left:21px; }
+
+  /* ---------- Shelf overlay ---------- */
+  .shelf {
+    position:fixed; inset:0; z-index:50;
+    background:rgba(15,20,45,.55);
+    display:flex; align-items:center; justify-content:center; padding:18px;
+  }
+  .shelf[hidden] { display:none; }
+  .shelf-panel {
+    background:#fffbea; border-radius:20px; padding:16px;
+    width:100%; max-width:600px; max-height:88dvh; overflow:auto;
+    box-shadow:0 14px 40px rgba(0,0,0,.4);
+  }
+  .shelf-head {
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:17px; font-weight:800; color:#2b3a67; margin-bottom:12px;
+  }
+  .shelf-close {
+    border:none; cursor:pointer; font-family:inherit;
+    width:36px; height:36px; border-radius:50%;
+    background:#e7ecf8; color:#2b3a67; font-size:16px; font-weight:800;
+  }
+  .shelf-list { display:flex; gap:12px; }
+  .shelf-item {
+    flex:1 1 0; min-width:0; border:none; cursor:pointer; font-family:inherit;
+    background:#fff; border-radius:16px; padding:8px;
+    box-shadow:0 4px 12px rgba(43,58,103,.15);
+    display:flex; flex-direction:column; gap:6px; align-items:stretch;
+    transition:transform .08s;
+  }
+  .shelf-item:active { transform:scale(.96); }
+  .shelf-item.current { outline:3px solid #ffb703; }
+  .shelf-item img { width:100%; aspect-ratio:1/1.15; object-fit:cover; border-radius:11px; background:#dbe7ff; pointer-events:none; }
+  .si-title { font-size:14px; font-weight:800; color:#2b3a67; line-height:1.25; }
+  .si-sub { font-size:12px; font-weight:700; color:#8a93b2; line-height:1.25; }
+
   /* ---------- Book ---------- */
   .book {
     position:relative; flex:1; min-height:0;
@@ -203,7 +251,7 @@
   <!-- Top bar -->
   <div class="topbar">
     <div class="top-row">
-      <div class="title">Pip Counts the Stars<small>Flipbook + Audio Sample</small></div>
+      <div class="title"><span id="bookTitle">Pip Counts the Stars</span><small>Flipbook + Audio Sample</small></div>
       <label class="auto-wrap">Auto
         <span class="switch">
           <input type="checkbox" id="autoToggle" checked>
@@ -215,6 +263,25 @@
       <button data-lang="en" class="on">EN</button>
       <button data-lang="bi">한+영</button>
       <button data-lang="ko">KO</button>
+    </div>
+    <div class="book-row">
+      <button class="shelf-btn" id="shelfBtn" aria-label="Open book shelf">📚</button>
+      <label class="auto-wrap">연속
+        <span class="switch sm">
+          <input type="checkbox" id="contToggle" checked>
+          <span class="track"></span>
+        </span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Book shelf overlay -->
+  <div class="shelf" id="shelf" hidden>
+    <div class="shelf-panel">
+      <div class="shelf-head"><span id="shelfTitle">Choose a book</span>
+        <button class="shelf-close" id="shelfClose" aria-label="Close shelf">✕</button>
+      </div>
+      <div class="shelf-list" id="shelfList"></div>
     </div>
   </div>
 
@@ -256,7 +323,10 @@
 <script>
 "use strict";
 /* ================= Story data (original, EN + KO) ================= */
-const PAGES = [
+const BOOKS = [
+{ id:"book1", title:"Pip Counts the Stars", koTitle:"핍은 별을 세요",
+  sub:"A Bedtime Counting Story", koSub:"잠들기 전 숫자 세기 이야기",
+  pages: [
   { img:"img/cover.png", cover:true,
     title:"Pip Counts the Stars",
     sub:"A Bedtime Counting Story",
@@ -294,7 +364,93 @@ const PAGES = [
     read:"Five! Five stars twinkle. Pip yawns. Good night, stars. Good night, Moon.",
     koText:"다섯! 별 다섯 개가 반짝여요. 핍이 하품을 해요. “잘 자, 별들아. 잘 자, 달님.”",
     koRead:"다섯! 별 다섯 개가 반짝여요. 핍이 하품을 해요. 잘 자, 별들아. 잘 자, 달님." }
+  ] },
+{ id:"book2", title:"Good Night, Momo", koTitle:"잘 자, 모모",
+  sub:"A Sleepy Good-Night Story", koSub:"포근한 잘 자 인사 이야기",
+  pages: [
+  { img:"img/book2/cover.png", cover:true,
+    title:"Good Night, Momo",
+    sub:"A Sleepy Good-Night Story",
+    read:"Good Night, Momo. A sleepy good-night story.",
+    koTitle:"잘 자, 모모",
+    koSub:"포근한 잘 자 인사 이야기",
+    koRead:"잘 자, 모모. 포근한 잘 자 인사 이야기예요." },
+  { img:"img/book2/page1.png",
+    text:"The stars are out, and the house is quiet. Momo the baby bunny is ready for bed.",
+    read:"The stars are out, and the house is quiet. Momo the baby bunny is ready for bed.",
+    koText:"별이 뜨고, 집 안이 조용해졌어요. 아기 토끼 모모가 잘 준비를 마쳤어요.",
+    koRead:"별이 뜨고, 집 안이 조용해졌어요. 아기 토끼 모모가 잘 준비를 마쳤어요." },
+  { img:"img/book2/page2.png",
+    text:"“Good night, Moon,” says Momo. The Moon smiles back.",
+    read:"“Good night, Moon,” says Momo. The Moon smiles back.",
+    koText:"“잘 자, 달님.” 모모가 말해요. 달님이 빙긋 웃어 줘요.",
+    koRead:"“잘 자, 달님.” 모모가 말해요. 달님이 빙긋 웃어 줘요." },
+  { img:"img/book2/page3.png",
+    text:"“Good night, window,” says Momo. “Good night, twinkling stars.”",
+    read:"“Good night, window,” says Momo. “Good night, twinkling stars.”",
+    koText:"“잘 자, 창문아. 잘 자, 반짝이는 별들아.”",
+    koRead:"“잘 자, 창문아. 잘 자, 반짝이는 별들아.”" },
+  { img:"img/book2/page4.png",
+    text:"“Good night, Teddy,” says Momo, and gives him a big hug.",
+    read:"“Good night, Teddy,” says Momo, and gives him a big hug.",
+    koText:"“잘 자, 곰 인형아.” 모모가 곰 인형을 꼭 안아 줘요.",
+    koRead:"“잘 자, 곰 인형아.” 모모가 곰 인형을 꼭 안아 줘요." },
+  { img:"img/book2/page5.png",
+    text:"“Good night, warm blanket,” whispers Momo, snuggling in.",
+    read:"“Good night, warm blanket,” whispers Momo, snuggling in.",
+    koText:"“잘 자, 포근한 이불아.” 모모가 속삭이며 이불 속으로 폭 파묻혀요.",
+    koRead:"“잘 자, 포근한 이불아.” 모모가 속삭이며 이불 속으로 폭 파묻혀요." },
+  { img:"img/book2/page6.png",
+    text:"Momo's eyes close, slow and sleepy. Good night, Momo — sleep tight.",
+    read:"Momo's eyes close, slow and sleepy. Good night, Momo — sleep tight.",
+    koText:"모모의 눈이 스르르 감겨요. 잘 자, 모모. 푹 자렴.",
+    koRead:"모모의 눈이 스르르 감겨요. 잘 자, 모모. 푹 자렴." }
+  ] },
+{ id:"book3", title:"The Sleepy Little Train", koTitle:"졸린 꼬마 기차",
+  sub:"A Bedtime Ride Home", koSub:"잠들기 전, 집으로 가는 길",
+  pages: [
+  { img:"img/book3/cover.png", cover:true,
+    title:"The Sleepy Little Train",
+    sub:"A Bedtime Ride Home",
+    read:"The Sleepy Little Train. A bedtime ride home.",
+    koTitle:"졸린 꼬마 기차",
+    koSub:"잠들기 전, 집으로 가는 길",
+    koRead:"졸린 꼬마 기차. 잠들기 전, 집으로 가는 길이에요." },
+  { img:"img/book3/page1.png",
+    text:"Choo-choo! The sleepy little train rolls out under the Moon. “All aboard for home!”",
+    read:"Choo-choo! The sleepy little train rolls out under the Moon. “All aboard for home!”",
+    koText:"칙칙폭폭! 졸린 꼬마 기차가 달님 아래를 달려요. “집으로 갈 친구들, 모두 타세요!”",
+    koRead:"칙칙폭폭! 졸린 꼬마 기차가 달님 아래를 달려요. “집으로 갈 친구들, 모두 타세요!”" },
+  { img:"img/book3/page2.png",
+    text:"One sleepy bear climbs into the first car. Yawn, yawn, yawn.",
+    read:"One sleepy bear climbs into the first car. Yawn, yawn, yawn.",
+    koText:"졸린 아기 곰 한 마리가 첫 번째 칸에 올라타요. 하암, 하암.",
+    koRead:"졸린 아기 곰 한 마리가 첫 번째 칸에 올라타요. 하암, 하암." },
+  { img:"img/book3/page3.png",
+    text:"Two sleepy ducklings hop into the next car. Peep, peep… so sleepy.",
+    read:"Two sleepy ducklings hop into the next car. Peep, peep… so sleepy.",
+    koText:"졸린 아기 오리 두 마리가 다음 칸에 폴짝 올라타요. 삐약, 삐약… 너무 졸려요.",
+    koRead:"졸린 아기 오리 두 마리가 다음 칸에 폴짝 올라타요. 삐약, 삐약… 너무 졸려요." },
+  { img:"img/book3/page4.png",
+    text:"Three sleepy kittens curl up in the next car. Purr, purr, purr.",
+    read:"Three sleepy kittens curl up in the next car. Purr, purr, purr.",
+    koText:"졸린 아기 고양이 세 마리가 다음 칸에서 몸을 동그랗게 말아요. 그르렁, 그르렁.",
+    koRead:"졸린 아기 고양이 세 마리가 다음 칸에서 몸을 동그랗게 말아요. 그르렁, 그르렁." },
+  { img:"img/book3/page5.png",
+    text:"Four sleepy puppies pile into the next car. Everyone's eyes are closing.",
+    read:"Four sleepy puppies pile into the next car. Everyone's eyes are closing.",
+    koText:"졸린 아기 강아지 네 마리가 다음 칸에 차곡차곡 누워요. 모두 눈이 스르르 감겨요.",
+    koRead:"졸린 아기 강아지 네 마리가 다음 칸에 차곡차곡 누워요. 모두 눈이 스르르 감겨요." },
+  { img:"img/book3/page6.png",
+    text:"Five sleepy lambs snuggle into the last car. The train is home, and everyone is fast asleep.",
+    read:"Five sleepy lambs snuggle into the last car. The train is home, and everyone is fast asleep.",
+    koText:"졸린 아기 양 다섯 마리가 마지막 칸에 올라타요. 기차는 집에 도착했고, 모두 쿨쿨 잠들었어요.",
+    koRead:"졸린 아기 양 다섯 마리가 마지막 칸에 올라타요. 기차는 집에 도착했고, 모두 쿨쿨 잠들었어요." }
+  ] }
 ];
+let PAGES = BOOKS[0].pages;   // pages of the currently open book
+let bookIndex = 0;
+let continuous = true;        // 연속 재생: roll into the next book when one ends
 
 /* ================= State ================= */
 let lang = "en";           // "en" | "bi" | "ko"
@@ -323,12 +479,22 @@ const indicator= document.getElementById("indicator");
 const dotsEl   = document.getElementById("dots");
 const autoToggle = document.getElementById("autoToggle");
 const tapHint  = document.getElementById("tapHint");
+const bookTitleEl = document.getElementById("bookTitle");
+const contToggle = document.getElementById("contToggle");
+const shelfEl  = document.getElementById("shelf");
+const shelfList = document.getElementById("shelfList");
+const shelfTitle = document.getElementById("shelfTitle");
+const shelfBtn = document.getElementById("shelfBtn");
+const shelfClose = document.getElementById("shelfClose");
 
-/* Preload images */
-PAGES.forEach(p => { const im = new Image(); im.src = p.img; });
+/* Preload images (all three books) */
+BOOKS.forEach(b => b.pages.forEach(p => { const im = new Image(); im.src = p.img; }));
 
-/* Dots (one per page; all visible pages light up) */
-PAGES.forEach(() => { const d = document.createElement("i"); dotsEl.appendChild(d); });
+/* Dots (one per page of the current book; all visible pages light up) */
+function buildDots() {
+  dotsEl.innerHTML = "";
+  PAGES.forEach(() => { const d = document.createElement("i"); dotsEl.appendChild(d); });
+}
 
 /* ================= Layout / views ================= */
 const spreadMQ = window.matchMedia("(min-width: 768px) and (orientation: landscape)");
@@ -386,7 +552,18 @@ function visiblePages() {
   return views[viewIndex].filter(x => x !== null);
 }
 
+/* Top-bar title follows the current book + language */
+function bookTitleText() {
+  const b = BOOKS[bookIndex];
+  return (lang === "ko") ? b.koTitle : b.title;
+}
+function updateTitle() {
+  bookTitleEl.textContent = bookTitleText();
+  document.title = bookTitleText() + " — Flipbook";
+}
+
 function renderBase() {
+  updateTitle();
   if (isSpread()) {
     basePage.hidden = true;
     baseSpread.hidden = false;
@@ -537,6 +714,9 @@ function speakView(chain) {
       reading = false; updateReadBtn();
       if (chain && auto && viewIndex < views.length - 1) {
         setTimeout(() => { if (my === session) goToView(viewIndex + 1, true); }, 800);
+      } else if (chain && auto && continuous && bookIndex < BOOKS.length - 1) {
+        // End of this book: brief pause, then roll into the next book's cover.
+        setTimeout(() => { if (my === session) openBook(bookIndex + 1, true); }, 1500);
       }
       return;
     }
@@ -594,6 +774,47 @@ document.querySelectorAll(".lang-row button").forEach(btn => {
   });
 });
 
+/* ================= Books: open / shelf / continuous ================= */
+function openBook(idx, autoplay) {
+  stopReading();
+  bookIndex = idx;
+  PAGES = BOOKS[idx].pages;
+  flipping = false;
+  flipLayer.hidden = true;
+  flipLayer.className = "flip";
+  views = computeViews();
+  viewIndex = 0;
+  buildDots();
+  renderBase();
+  // The tap that picked the book is itself the unlocking gesture
+  // (pointerdown fires before click), so audioUnlocked is already set.
+  if (autoplay && auto && audioUnlocked) speakView(true);
+}
+
+function renderShelf() {
+  shelfTitle.textContent = (lang === "ko") ? "책을 골라요" : "Choose a book";
+  shelfList.innerHTML = "";
+  BOOKS.forEach((b, i) => {
+    const btn = document.createElement("button");
+    btn.className = "shelf-item" + (i === bookIndex ? " current" : "");
+    const main = (lang === "ko") ? b.koTitle : b.title;
+    const sub  = (lang === "ko") ? b.title   : b.koTitle;
+    btn.innerHTML = '<img src="' + b.pages[0].img + '" alt="">' +
+      '<span class="si-title">' + main + '</span>' +
+      '<span class="si-sub">' + sub + '</span>';
+    btn.addEventListener("click", () => { closeShelf(); openBook(i, true); });
+    shelfList.appendChild(btn);
+  });
+}
+function openShelf() { renderShelf(); shelfEl.hidden = false; }
+function closeShelf() { shelfEl.hidden = true; }
+shelfBtn.addEventListener("click", openShelf);
+shelfClose.addEventListener("click", closeShelf);
+shelfEl.addEventListener("click", (e) => { if (e.target === shelfEl) closeShelf(); });
+
+/* Continuous-play toggle (연속) */
+contToggle.addEventListener("change", () => { continuous = contToggle.checked; });
+
 /* ================= Resize / orientation ================= */
 let resizeTimer = null;
 window.addEventListener("resize", () => {
@@ -630,6 +851,7 @@ document.addEventListener("keydown", unlockAudio);
 /* ================= Init ================= */
 views = computeViews();
 viewIndex = 0;
+buildDots();
 renderBase();
 updateReadBtn();
 </script>
