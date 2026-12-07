@@ -268,7 +268,6 @@
     <div class="book-row">
       <div class="book-row-left">
         <button class="shelf-btn" id="shelfBtn" aria-label="Open book shelf">📚</button>
-        <button class="shelf-btn" id="soundBtn" aria-label="Toggle page-turn sound">🔊</button>
       </div>
       <label class="auto-wrap">연속
         <span class="switch sm">
@@ -490,30 +489,9 @@ const shelfList = document.getElementById("shelfList");
 const shelfTitle = document.getElementById("shelfTitle");
 const shelfBtn = document.getElementById("shelfBtn");
 const shelfClose = document.getElementById("shelfClose");
-const soundBtn = document.getElementById("soundBtn");
 
 /* Preload images (all three books) */
 BOOKS.forEach(b => b.pages.forEach(p => { const im = new Image(); im.src = p.img; }));
-
-/* ================= Page-turn sound (manual turns only) =================
-   Real recording: "Page Turn" by qubodup, CC0 —
-   https://freesound.org/people/qubodup/sounds/442857/
-   Played only from manualGo(), i.e. when the reader turns a page by hand
-   (swipe, ◀ ▶ buttons, edge taps, arrow keys). Auto-advance flips call
-   goToView() directly and continuous-play book changes call openBook(),
-   so neither of those paths makes this sound. */
-const pageTurnAudio = new Audio("page-turn.mp3");
-pageTurnAudio.preload = "auto";
-pageTurnAudio.volume = 0.5;
-let pageTurnSoundOn = true;
-function playPageTurn() {
-  if (!pageTurnSoundOn) return;
-  try {
-    pageTurnAudio.currentTime = 0;                 // restart on rapid consecutive turns
-    const p = pageTurnAudio.play();
-    if (p && p.catch) p.catch(() => {});           // ignore autoplay rejections silently
-  } catch (e) { /* stay silent if playback is unavailable */ }
-}
 
 /* Dots (one per page of the current book; all visible pages light up) */
 function buildDots() {
@@ -649,7 +627,6 @@ function goToView(target, afterSpeak) {
 function manualGo(target) {
   if (target === viewIndex) return;
   if (target < 0 || target >= views.length) return;  // don't kill the auto chain on an out-of-range swipe/tap
-  if (!flipping) playPageTurn();                     // real page-turn sound — hand turns only
   if (auto) {
     session++;                          // cancel pending chain steps
     if ("speechSynthesis" in window) speechSynthesis.cancel();
@@ -834,10 +811,6 @@ function renderShelf() {
 }
 function openShelf() { renderShelf(); shelfEl.hidden = false; }
 function closeShelf() { shelfEl.hidden = true; }
-soundBtn.addEventListener("click", () => {
-  pageTurnSoundOn = !pageTurnSoundOn;
-  soundBtn.textContent = pageTurnSoundOn ? "🔊" : "🔇";
-});
 shelfBtn.addEventListener("click", openShelf);
 shelfClose.addEventListener("click", closeShelf);
 shelfEl.addEventListener("click", (e) => { if (e.target === shelfEl) closeShelf(); });
